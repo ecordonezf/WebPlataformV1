@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="es" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ArduinoLab | Plataforma de Retos C++ y Arduino</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter y Fira Code para el editor -->
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace'],
+                    },
+                    colors: {
+                        arduino: {
+                            teal: '#00979D',
+                            dark: '#006468',
+                            light: '#E0F5F6',
+                            accent: '#E47128'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos personalizados para scrollbar y editor sincronizado */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.5);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.8);
+        }
+
+        /* Editor con resaltado superpuesto */
+        .editor-container {
+            position: relative;
+            font-family: 'Fira Code', monospace;
+            font-size: 14px;
+            line-height: 22px;
+        }
+        #code-textarea, #code-highlight {
+            margin: 0;
+            padding: 16px;
+            border: 0;
+            width: 100%;
+            height: 100%;
+            font-family: inherit;
+            font-size: inherit;
+            line-height: inherit;
+            tab-size: 4;
+            white-space: pre;
+            overflow: auto;
+        }
+        #code-textarea {
+            position: absolute;
+            top: 0;
+            left: 0;
+            color: transparent;
+            background: transparent;
+            caret-color: #38bdf8;
+            resize: none;
+            outline: none;
+            z-index: 2;
+        }
+        #code-highlight {
+            position: relative;
+            z-index: 1;
+            pointer-events: none;
+            color: #e2e8f0;
+        }
+
+        /* Colores de sintaxis C++ */
+        .tok-kw { color: #c678dd; font-weight: 500; } /* void, int, for, if, else */
+        .tok-fn { color: #61afef; } /* pinMode, digitalWrite, delay, setup, loop */
+        .tok-const { color: #d19a66; font-weight: 600; } /* HIGH, LOW, OUTPUT, INPUT */
+        .tok-num { color: #98c379; } /* números */
+        .tok-str { color: #e5c07b; } /* strings */
+        .tok-com { color: #7f848e; font-style: italic; } /* comentarios */
+
+        /* Efectos de brillo LED en el simulador */
+        .led-glow-red {
+            filter: drop-shadow(0 0 10px rgba(239, 68, 68, 0.95)) drop-shadow(0 0 20px rgba(239, 68, 68, 0.7));
+        }
+        .led-glow-yellow {
+            filter: drop-shadow(0 0 10px rgba(234, 179, 8, 0.95)) drop-shadow(0 0 20px rgba(234, 179, 8, 0.7));
+        }
+        .led-glow-green {
+            filter: drop-shadow(0 0 10px rgba(34, 197, 94, 0.95)) drop-shadow(0 0 20px rgba(34, 197, 94, 0.7));
+        }
+        .led-glow-cyan {
+            filter: drop-shadow(0 0 10px rgba(0, 151, 157, 0.95)) drop-shadow(0 0 20px rgba(0, 151, 157, 0.7));
+        }
+
+        @keyframes pulse-subtle {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+        .animate-badge {
+            animation: pulse-subtle 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+    <!-- BARRA SUPERIOR DE GAMIFICACIÓN Y NAVEGACIÓN -->
+    <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            
+            <!-- Logo e Identidad -->
+            <div class="flex items-center gap-3 cursor-pointer" onclick="switchView('map')">
+                <div class="w-10 h-10 rounded-xl bg-arduino-teal flex items-center justify-center text-white shadow-md shadow-arduino-teal/20">
+                    <i class="ph-bold ph-cpu text-2xl"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white">Arduino<span class="text-arduino-teal">Lab</span></span>
+                        <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-arduino-light text-arduino-dark dark:bg-arduino-teal/20 dark:text-teal-300">Grado 10°</span>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 hidden md:block">Aprende C++ y Electrónica Programable</p>
+                </div>
+            </div>
+
+            <!-- Panel de Progreso XP y Nivel -->
+            <div class="flex-1 max-w-md mx-2">
+                <div class="flex items-center justify-between text-xs font-semibold mb-1">
+                    <span class="flex items-center gap-1.5 text-arduino-teal dark:text-teal-400">
+                        <i class="ph-fill ph-medal text-base"></i>
+                        <span id="ui-level-title">Nivel 1: Aprendiz Maker</span>
+                    </span>
+                    <span id="ui-xp-text" class="text-slate-600 dark:text-slate-300">0 / 500 XP</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div id="ui-xp-bar" class="h-full bg-gradient-to-r from-arduino-teal to-cyan-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Controles Derecha: Racha, Medallas, Vista y Tema -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Racha / Medallas -->
+                <button onclick="openBadgesModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 text-amber-700 dark:text-amber-400 text-xs font-bold hover:bg-amber-100 transition" title="Ver tus medallas desbloqueadas">
+                    <i class="ph-fill ph-trophy text-base text-amber-500"></i>
+                    <span id="ui-badges-count">0/5</span>
+                </button>
+
+                <!-- Botón Volver al Mapa (visible en modo reto) -->
+                <button id="btn-back-map" onclick="switchView('map')" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">
+                    <i class="ph-bold ph-map-trifold text-base text-arduino-teal"></i>
+                    <span class="hidden sm:inline">Ruta de Retos</span>
+                </button>
+
+                <!-- Selector de Tema -->
+                <button onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Cambiar tema claro/oscuro">
+                    <i id="theme-icon" class="ph-bold ph-moon text-lg"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="flex-1 flex flex-col">
+
+        <!-- VISTA 1: RUTA DE APRENDIZAJE / MAPA DE RETOS -->
+        <section id="view-map" class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 flex-1">
+            
+            <!-- Banner de Bienvenida -->
+            <div class="bg-gradient-to-r from-arduino-dark via-arduino-teal to-cyan-600 rounded-2xl p-6 sm:p-8 text-white shadow-lg mb-8 relative overflow-hidden">
+                <div class="relative z-10 max-w-2xl">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-xs font-semibold mb-3">
+                        <i class="ph-fill ph-sparkle"></i> Ruta de Autoaprendizaje Interactivo
+                    </span>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold mb-2">¡Domina la programación en C++ con Arduino!</h1>
+                    <p class="text-teal-50 text-sm sm:text-base leading-relaxed mb-5">
+                        Supera cada reto escribiendo código real, pruébalo en nuestro simulador de protoboard y desbloquea nuevos componentes electrónicos.
+                    </p>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button onclick="continueNextChallenge()" class="px-5 py-2.5 rounded-xl bg-white text-arduino-dark font-bold text-sm shadow-md hover:bg-teal-50 transition flex items-center gap-2">
+                            <i class="ph-fill ph-play-circle text-lg"></i>
+                            <span id="btn-hero-cta">Comenzar Reto 1</span>
+                        </button>
+                        <button onclick="resetAllProgress()" class="px-4 py-2.5 rounded-xl bg-black/20 hover:bg-black/30 text-white text-xs font-medium transition">
+                            Reiniciar Progreso
+                        </button>
+                    </div>
+                </div>
+                <!-- Decoración vectorial -->
+                <i class="ph-duotone ph-circuitry text-[180px] text-white/10 absolute -right-6 -bottom-8 pointer-events-none"></i>
+            </div>
+
+            <!-- Encabezado de Módulos -->
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900 dark:text-white">Mapa de Retos Progresivos</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Completa cada misión para desbloquear la siguiente</p>
+                </div>
+                <div class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
+                    Completados: <span id="ui-completed-count" class="text-arduino-teal font-bold">0</span> / 5
+                </div>
+            </div>
+
+            <!-- Lista de Tarjetas de Retos -->
+            <div id="challenges-grid" class="grid grid-cols-1 gap-4">
+                <!-- Se renderiza dinámicamente con JS -->
+            </div>
+        </section>
+
+        <!-- VISTA 2: ÁREA DE TRABAJO INTERACTIVA (SPLIT SCREEN) -->
+        <section id="view-workspace" class="hidden flex-1 flex flex-col lg:flex-row max-w-[1600px] w-full mx-auto">
+            
+            <!-- PANEL IZQUIERDO: Guía Pedagógica + Simulador Visual Arduino Uno -->
+            <div class="w-full lg:w-[48%] xl:w-[46%] border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-y-auto lg:h-[calc(100vh-4rem)]">
+                
+                <!-- Cabecera del Reto -->
+                <div class="p-5 border-b border-slate-200 dark:border-slate-800">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span id="ws-badge-num" class="px-2.5 py-0.5 rounded-md bg-arduino-light dark:bg-arduino-teal/20 text-arduino-dark dark:text-teal-300 text-xs font-bold">
+                            RETO 1
+                        </span>
+                        <span id="ws-xp-reward" class="text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                            <i class="ph-fill ph-star"></i> +100 XP
+                        </span>
+                    </div>
+                    <h2 id="ws-title" class="text-xl font-extrabold text-slate-900 dark:text-white mb-2">Título del Reto</h2>
+                    <p id="ws-description" class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Descripción detallada del reto.
+                    </p>
+                </div>
+
+                <!-- Objetivos (Checklist) y Pista Desplegable -->
+                <div class="p-5 border-b border-slate-200 dark:border-slate-800 space-y-4 bg-slate-50/60 dark:bg-slate-900/50">
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5 flex items-center gap-1.5">
+                            <i class="ph-bold ph-check-square-offset text-arduino-teal text-base"></i> Objetivos del Reto
+                        </h3>
+                        <ul id="ws-checklist" class="space-y-2 text-sm">
+                            <!-- Items generados dinámicamente -->
+                        </ul>
+                    </div>
+
+                    <!-- Acordeón de Pista Pedagógica -->
+                    <div class="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/20 overflow-hidden">
+                        <button onclick="toggleHint()" class="w-full px-4 py-2.5 flex items-center justify-between text-left text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100/50 dark:hover:bg-amber-900/30 transition">
+                            <span class="flex items-center gap-2">
+                                <i class="ph-fill ph-lightbulb text-base text-amber-500"></i> ¿Necesitas una pista de programación?
+                            </span>
+                            <i id="hint-chevron" class="ph-bold ph-caret-down transition-transform"></i>
+                        </button>
+                        <div id="ws-hint-content" class="hidden px-4 pb-3 pt-1 text-xs text-amber-900 dark:text-amber-200 leading-relaxed border-t border-amber-200/60 dark:border-amber-800/40">
+                            <!-- Contenido de pista -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SIMULADOR VISUAL INTERACTIVO DE ARDUINO UNO + PROTOBOARD -->
+                <div class="p-5 flex-1 flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                            <i class="ph-bold ph-circuitry text-arduino-teal text-base"></i> Simulador de Hardware en Vivo
+                        </h3>
+                        <span id="sim-status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                            <span id="sim-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                            <span id="sim-status-text">Detenido</span>
+                        </span>
+                    </div>
+
+                    <!-- Contenedor Visual del Circuito -->
+                    <div class="rounded-2xl bg-slate-900 p-4 border border-slate-700 shadow-inner relative overflow-hidden">
+                        
+                        <!-- Placa Arduino + Protoboard SVG Interactivo -->
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                            
+                            <!-- Placa Arduino Uno Estilizada (5 cols) -->
+                            <div class="sm:col-span-5 bg-[#007A7E] rounded-xl p-3 border-2 border-[#00A8AE] shadow-lg relative text-white select-none">
+                                <div class="flex justify-between items-start mb-2">
+                                    <div class="w-7 h-9 bg-slate-300 rounded-sm border border-slate-400 -ml-4 shadow" title="Puerto USB"></div>
+                                    <div class="text-right">
+                                        <span class="text-[10px] font-extrabold tracking-widest bg-white text-[#007A7E] px-1.5 py-0.5 rounded">UNO</span>
+                                        <p class="text-[9px] font-mono text-teal-100 mt-0.5">ARDUINO</p>
+                                    </div>
+                                </div>
+                                
+                                <!-- LEDs integrados ON y L(13) -->
+                                <div class="flex items-center justify-between bg-[#005F63] rounded-lg px-2.5 py-1.5 mb-2 text-[10px] font-mono">
+                                    <div class="flex items-center gap-1.5">
+                                        <span id="ard-pwr-led" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                                        <span>ON</span>
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        <span>L (13)</span>
+                                        <span id="ard-pin13-led" class="w-2.5 h-2.5 rounded-full bg-amber-900 transition-all duration-75"></span>
+                                    </div>
+                                </div>
+
+                                <!-- Pines Digitales y Analógicos -->
+                                <div class="space-y-1.5 text-[9px] font-mono">
+                                    <div class="bg-slate-900/90 rounded px-2 py-1 flex justify-between text-slate-300">
+                                        <span>D13</span><span>D11~</span><span>D10~</span><span>D9~</span><span>D8</span><span>D2</span>
+                                    </div>
+                                    <div class="h-5 bg-slate-950 rounded flex items-center justify-center border border-slate-700">
+                                        <span class="text-[8px] text-slate-400 tracking-widest">ATMEGA328P</span>
+                                    </div>
+                                    <div class="bg-slate-900/90 rounded px-2 py-1 flex justify-between text-slate-300">
+                                        <span>5V</span><span>GND</span><span>A0</span><span>A1</span><span>A2</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Protoboard Dinámica según el Reto (7 cols) -->
+                            <div class="sm:col-span-7 bg-[#F3F4F6] rounded-xl p-3.5 border-2 border-slate-300 shadow-inner text-slate-800">
+                                <div class="flex items-center justify-between border-b border-red-400 pb-1 mb-2">
+                                    <span class="text-[9px] font-mono font-bold text-red-600">+ 5V</span>
+                                    <span class="text-[9px] font-mono text-slate-400">PROTOBOARD</span>
+                                    <span class="text-[9px] font-mono font-bold text-blue-600">- GND</span>
+                                </div>
+
+                                <!-- COMPONENTES INTERACTIVOS DE LA PROTOBOARD -->
+                                <div id="protoboard-components" class="min-h-[135px] flex flex-col justify-center items-center gap-3 py-1">
+                                    <!-- Se inyectan los LEDs, pulsador o potenciómetro según el reto activo -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- MONITOR SERIE INTEGRADO -->
+                        <div class="mt-3 bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
+                            <div class="px-3 py-1.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+                                <span class="text-[11px] font-mono font-semibold text-slate-300 flex items-center gap-1.5">
+                                    <i class="ph-bold ph-terminal-window text-arduino-teal"></i> Monitor Serie (9600 baudios)
+                                </span>
+                                <button onclick="clearSerialMonitor()" class="text-[10px] text-slate-400 hover:text-white transition">Limpiar</button>
+                            </div>
+                            <div id="serial-monitor-output" class="p-2.5 h-24 overflow-y-auto font-mono text-xs text-emerald-400 space-y-0.5">
+                                <div class="text-slate-500 italic">// Esperando ejecución de Serial.println()...</div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANEL DERECHO: Editor de Código C++ y Retroalimentación -->
+            <div class="w-full lg:w-[52%] xl:w-[54%] bg-[#1e222a] flex flex-col lg:h-[calc(100vh-4rem)]">
+                
+                <!-- Barra Superior del Editor -->
+                <div class="px-4 py-2.5 bg-[#161920] border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#282c34] text-slate-200 text-xs font-mono border border-slate-700">
+                            <i class="ph-fill ph-file-cpp text-arduino-teal"></i>
+                            <span id="editor-filename">reto_01.ino</span>
+                        </span>
+                        <span class="text-[11px] text-slate-400 hidden sm:inline">Arduino C++</span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button onclick="resetChallengeCode()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition flex items-center gap-1.5" title="Restaurar plantilla original">
+                            <i class="ph-bold ph-arrow-counter-clockwise"></i>
+                            <span>Reiniciar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Área del Editor con Números de Línea y Resaltado -->
+                <div class="flex-1 flex overflow-hidden relative min-h-[300px]">
+                    <!-- Números de línea -->
+                    <div id="line-numbers" class="w-12 py-4 bg-[#191c23] text-slate-500 font-mono text-[14px] leading-[22px] text-right pr-3 select-none border-r border-slate-800/80 overflow-hidden">
+                        1
+                    </div>
+                    <!-- Contenedor Editor -->
+                    <div class="editor-container flex-1 h-full overflow-hidden">
+                        <pre id="code-highlight" aria-hidden="true"></pre>
+                        <textarea id="code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+                    </div>
+                </div>
+
+                <!-- Banner de Retroalimentación Pedagógica (Oculto por defecto) -->
+                <div id="feedback-box" class="hidden mx-4 mb-3 p-4 rounded-xl border text-sm transition-all">
+                    <div class="flex items-start gap-3">
+                        <i id="feedback-icon" class="ph-fill ph-info text-xl mt-0.5"></i>
+                        <div class="flex-1">
+                            <h4 id="feedback-title" class="font-bold mb-1">Retroalimentación</h4>
+                            <p id="feedback-message" class="text-xs leading-relaxed opacity-95"></p>
+                            <div id="feedback-next-action" class="mt-3 hidden">
+                                <button onclick="goToNextChallengeFromWorkspace()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition flex items-center gap-1.5">
+                                    <span>Siguiente Reto</span>
+                                    <i class="ph-bold ph-arrow-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <button onclick="closeFeedback()" class="text-current opacity-60 hover:opacity-100">
+                            <i class="ph-bold ph-x"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Barra de Acciones de Ejecución y Validación -->
+                <div class="p-4 bg-[#161920] border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <button id="btn-run-sim" onclick="toggleSimulation()" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow">
+                            <i id="icon-run-sim" class="ph-fill ph-play text-emerald-400 text-base"></i>
+                            <span id="text-run-sim">Ejecutar / Simular</span>
+                        </button>
+                    </div>
+
+                    <button onclick="verifySolution()" class="px-5 py-2.5 rounded-xl bg-arduino-teal hover:bg-[#00b0b8] text-white text-xs sm:text-sm font-bold transition flex items-center gap-2 shadow-lg shadow-arduino-teal/25">
+                        <i class="ph-bold ph-check-circle text-base"></i>
+                        <span>Verificar Solución</span>
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL DE MEDALLAS Y LOGROS -->
+    <div id="badges-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold flex items-center gap-2 text-slate-900 dark:text-white">
+                    <i class="ph-fill ph-trophy text-amber-500 text-xl"></i> Tus Medallas Maker
+                </h3>
+                <button onclick="closeBadgesModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+                Cada reto superado desbloquea una insignia que certifica tus habilidades en programación C++ y electrónica.
+            </p>
+            <div id="badges-list" class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                <!-- Medallas generadas dinámicamente -->
+            </div>
+            <button onclick="closeBadgesModal()" class="mt-5 w-full py-2.5 rounded-xl bg-arduino-teal text-white font-bold text-sm hover:bg-arduino-dark transition">
+                ¡Seguir Aprendiendo!
+            </button>
+        </div>
+    </div>
+
+    <!-- LÓGICA DE LA PLATAFORMA, SIMULADOR Y EVALUADOR PEDAGÓGICO -->
+    <script>
+        // =========================================================================
+        // 1. DEFINICIÓN CURRICULAR DE LOS 5 RETOS PROGRESIVOS (GRADO 10°)
+        // =========================================================================
+        const CHALLENGES = [
+            {
+                id: 1,
+                filename: "reto01_blink_led.ino",
+                title: "¡Hola Mundo! Parpadeo de LED",
+                subtitle: "Salidas digitales y control de tiempo",
+                xp: 100,
+                badgeName: "Primer Destello",
+                badgeIcon: "ph-lightbulb",
+                hardwareType: "single-led",
+                description: "En electrónica programable, encender y apagar un LED es nuestro 'Hola Mundo'. Tu misión es programar el LED rojo conectado al pin digital 13 para que parpadee de forma intermitente cada 500 milisegundos.",
+                objectives: [
+                    "Configurar el pin 13 como salida usando pinMode(13, OUTPUT).",
+                    "Encender el LED dentro de loop() con digitalWrite(13, HIGH).",
+                    "Esperar un tiempo con delay(...) y luego apagarlo con digitalWrite(13, LOW)."
+                ],
+                hint: "Recuerda que en <code>void setup()</code> debes escribir <code>pinMode(13, OUTPUT);</code>. Luego, dentro de <code>void loop()</code>, alterna <code>digitalWrite(13, HIGH);</code> y <code>digitalWrite(13, LOW);</code> poniendo un <code>delay(500);</code> después de cada cambio.",
+                starterCode: `// Reto 1: Parpadeo de LED en el Pin 13
+void setup() {
+  // Configura el pin 13 como salida (OUTPUT)
+  
+}
+
+void loop() {
+  // Enciende el LED, espera 500 ms, apágalo y espera 500 ms
+  
+}`,
+                validate: (code) => {
+                    const clean = stripComments(code);
+                    if (!/pinMode\s*\(\s*13\s*,\s*OUTPUT\s*\)/.test(clean)) {
+                        return { ok: false, msg: "Falta configurar el pin 13 como salida. Asegúrate de incluir <code>pinMode(13, OUTPUT);</code> dentro de <code>setup()</code>." };
+                    }
+                    if (!/digitalWrite\s*\(\s*13\s*,\s*(HIGH|1)\s*\)/.test(clean)) {
+                        return { ok: false, msg: "No detectamos la instrucción para encender el LED. Usa <code>digitalWrite(13, HIGH);</code> dentro de <code>loop()</code>." };
+                    }
+                    if (!/digitalWrite\s*\(\s*13\s*,\s*(LOW|0)\s*\)/.test(clean)) {
+                        return { ok: false, msg: "El LED se enciende, pero nunca se apaga. Agrega <code>digitalWrite(13, LOW);</code> para completar el parpadeo." };
+                    }
+                    const delays = clean.match(/delay\s*\(\s*\d+\s*\)/g);
+                    if (!delays || delays.length < 2) {
+                        return { ok: false, msg: "Necesitas dos pausas con <code>delay()</code>: una después de encender el LED y otra después de apagarlo, de lo contrario el ojo humano no verá el parpadeo." };
+                    }
+                    return { ok: true, msg: "¡Excelente trabajo! Has controlado tu primera salida digital en C++ y dominado el ciclo de parpadeo." };
+                }
+            },
+            {
+                id: 2,
+                filename: "reto02_semaforo.ino",
+                title: "Semáforo Inteligente",
+                subtitle: "Secuencias múltiples y sincronización",
+                xp: 120,
+                badgeName: "Ingeniero Vial",
+                badgeIcon: "ph-traffic-signal",
+                hardwareType: "traffic-light",
+                description: "Diseña la lógica de un semáforo vehicular usando tres LEDs conectados a la protoboard: Verde (pin 8), Amarillo (pin 9) y Rojo (pin 10). Deben encenderse de forma secuencial y excluyente.",
+                objectives: [
+                    "Configurar los pines 8, 9 y 10 como OUTPUT en setup().",
+                    "Encender el LED Verde (8) mientras los demás están apagados.",
+                    "Cambiar al LED Amarillo (9) y finalmente al LED Rojo (10) usando delay()."
+                ],
+                hint: "Asegúrate de apagar un LED (<code>LOW</code>) antes de encender el siguiente (<code>HIGH</code>). Por ejemplo, para pasar de verde a amarillo: <code>digitalWrite(8, LOW); digitalWrite(9, HIGH); delay(1000);</code>.",
+                starterCode: `// Reto 2: Semáforo (Verde: 8, Amarillo: 9, Rojo: 10)
+void setup() {
+  pinMode(8, OUTPUT);
+  // Configura también los pines 9 y 10 como salida
+  
+}
+
+void loop() {
+  // 1. Luz Verde encendida
+  digitalWrite(8, HIGH);
+  digitalWrite(9, LOW);
+  digitalWrite(10, LOW);
+  delay(1500);
+
+  // 2. Cambia a Luz Amarilla
+  
+  
+  // 3. Cambia a Luz Roja
+  
+}`,
+                validate: (code) => {
+                    const clean = stripComments(code);
+                    for (const pin of [8, 9, 10]) {
+                        const rePin = new RegExp(`pinMode\\s*\\(\\s*${pin}\\s*,\\s*OUTPUT\\s*\\)`);
+                        if (!rePin.test(clean)) {
+                            return { ok: false, msg: `Recuerda configurar el pin ${pin} como salida con <code>pinMode(${pin}, OUTPUT);</code> en <code>setup()</code>.` };
+                        }
+                        const reHigh = new RegExp(`digitalWrite\\s*\\(\\s*${pin}\\s*,\\s*(HIGH|1)\\s*\\)`);
+                        if (!reHigh.test(clean)) {
+                            return { ok: false, msg: `El LED del pin ${pin} nunca se enciende. Agrega <code>digitalWrite(${pin}, HIGH);</code> en la secuencia.` };
+                        }
+                    }
+                    const lowCount = (clean.match(/digitalWrite\s*\(\s*(8|9|10)\s*,\s*(LOW|0)\s*\)/g) || []).length;
+                    if (lowCount < 3) {
+                        return { ok: false, msg: "Asegúrate de apagar cada luz (<code>LOW</code>) cuando pase a la siguiente fase del semáforo para que no queden todas encendidas a la vez." };
+                    }
+                    return { ok: true, msg: "¡Secuencia de semáforo perfecta! Has sincronizado múltiples actuadores digitales con precisión." };
+                }
+            },
+            {
+                id: 3,
+                filename: "reto03_pulsador.ino",
+                title: "Lectura de Pulsador",
+                subtitle: "Entradas digitales y condicionales if / else",
+                xp: 140,
+                badgeName: "Lógica Interactiva",
+                badgeIcon: "ph-toggle-right",
+                hardwareType: "button-led",
+                description: "Haz que el circuito responda al usuario. Tenemos un pulsador conectado al pin 2 y un LED en el pin 13. Programa el Arduino para que, al presionar el pulsador, el LED se encienda; y al soltarlo, se apague.",
+                objectives: [
+                    "Configurar el pin 2 como entrada (INPUT o INPUT_PULLUP) y el pin 13 como OUTPUT.",
+                    "Leer el estado del pulsador con digitalRead(2).",
+                    "Usar una estructura condicional if / else para encender o apagar el LED."
+                ],
+                hint: "Usa <code>int estado = digitalRead(2);</code>. En nuestro circuito con resistencia pull-down, cuando presionas el botón el valor leído es <code>HIGH</code>. Escribe <code>if (estado == HIGH) { digitalWrite(13, HIGH); } else { digitalWrite(13, LOW); }</code>.",
+                starterCode: `// Reto 3: Control de LED mediante Pulsador
+void setup() {
+  pinMode(2, INPUT);
+  pinMode(13, OUTPUT);
+}
+
+void loop() {
+  // Lee el estado del pin 2 y usa if / else para controlar el pin 13
+  int boton = digitalRead(2);
+  
+}`,
+                validate: (code) => {
+                    const clean = stripComments(code);
+                    if (!/pinMode\s*\(\s*2\s*,\s*(INPUT|INPUT_PULLUP)\s*\)/.test(clean)) {
+                        return { ok: false, msg: "Configura el pin 2 como entrada usando <code>pinMode(2, INPUT);</code>." };
+                    }
+                    if (!/digitalRead\s*\(\s*2\s*\)/.test(clean)) {
+                        return { ok: false, msg: "Debes leer el estado del pulsador usando la función <code>digitalRead(2)</code>." };
+                    }
+                    if (!/if\s*\(/.test(clean) || !/else/.test(clean)) {
+                        return { ok: false, msg: "Utiliza una estructura condicional <code>if (...) { ... } else { ... }</code> para decidir cuándo encender y cuándo apagar el LED." };
+                    }
+                    if (!/digitalWrite\s*\(\s*13\s*,\s*(HIGH|1)\s*\)/.test(clean) || !/digitalWrite\s*\(\s*13\s*,\s*(LOW|0)\s*\)/.test(clean)) {
+                        return { ok: false, msg: "Dentro de tu <code>if/else</code> debes incluir tanto <code>digitalWrite(13, HIGH);</code> como <code>digitalWrite(13, LOW);</code>." };
+                    }
+                    return { ok: true, msg: "¡Genial! Tu programa ya toma decisiones en tiempo real a partir de entradas físicas." };
+                }
+            },
+            {
+                id: 4,
+                filename: "reto04_pwm_brillo.ino",
+                title: "Regulador de Brillo PWM",
+                subtitle: "Salidas analógicas (analogWrite) y bucles for",
+                xp: 160,
+                badgeName: "Maestro PWM",
+                badgeIcon: "ph-sliders",
+                hardwareType: "pwm-led",
+                description: "Los pines con el símbolo (~) como el pin 9 permiten modular el ancho de pulso (PWM) con valores de 0 a 255. Crea un efecto de 'respiración' aumentando gradualmente el brillo de un LED cian usando un bucle for.",
+                objectives: [
+                    "Configurar el pin PWM 9 como OUTPUT.",
+                    "Utilizar al menos un bucle for para variar el brillo entre 0 y 255.",
+                    "Aplicar analogWrite(9, variable) junto con un pequeño delay()."
+                ],
+                hint: "Un bucle <code>for</code> para subir el brillo se escribe así: <code>for (int brillo = 0; brillo <= 255; brillo += 5) { analogWrite(9, brillo); delay(30); }</code>. Puedes añadir otro bucle que baje de 255 a 0.",
+                starterCode: `// Reto 4: Efecto Respiración con PWM en el Pin 9
+void setup() {
+  pinMode(9, OUTPUT);
+}
+
+void loop() {
+  // Usa un bucle for y analogWrite(9, brillo) para variar la intensidad (0 a 255)
+  
+}`,
+                validate: (code) => {
+                    const clean = stripComments(code);
+                    if (!/pinMode\s*\(\s*9\s*,\s*OUTPUT\s*\)/.test(clean)) {
+                        return { ok: false, msg: "Asegúrate de mantener <code>pinMode(9, OUTPUT);</code> en <code>setup()</code>." };
+                    }
+                    if (!/for\s*\(/.test(clean)) {
+                        return { ok: false, msg: "Este reto requiere usar un bucle <code>for (...)</code> para incrementar o decrementar el brillo de forma automática." };
+                    }
+                    if (!/analogWrite\s*\(\s*9\s*,/.test(clean)) {
+                        return { ok: false, msg: "Usa <code>analogWrite(9, brillo);</code> dentro del bucle para enviar señales PWM al LED." };
+                    }
+                    return { ok: true, msg: "¡Fantástico! Has dominado los bucles for y la modulación por ancho de pulso (PWM)." };
+                }
+            },
+            {
+                id: 5,
+                filename: "reto05_sensor_analogico.ino",
+                title: "Sensor Analógico y Monitor Serie",
+                subtitle: "analogRead(), map() y Serial.println()",
+                xp: 200,
+                badgeName: "Graduado ArduinoLab",
+                badgeIcon: "ph-graduation-cap",
+                hardwareType: "potentiometer",
+                description: "Reto Final: Lee el voltaje variable de un potenciómetro conectado al pin analógico A0 (valores de 0 a 1023), transfórmalo con map() al rango 0-255 para controlar el brillo del LED en el pin 9 y muestra el valor en el Monitor Serie.",
+                objectives: [
+                    "Iniciar la comunicación serie con Serial.begin(9600) en setup().",
+                    "Leer el sensor con analogRead(A0) y escalarlo con map(..., 0, 1023, 0, 255).",
+                    "Enviar el brillo al pin 9 con analogWrite() e imprimir datos con Serial.println()."
+                ],
+                hint: "Dentro de <code>loop()</code> escribe:<br><code>int lectura = analogRead(A0);</code><br><code>int brillo = map(lectura, 0, 1023, 0, 255);</code><br><code>analogWrite(9, brillo);</code><br><code>Serial.println(brillo);</code>",
+                starterCode: `// Reto Final: Potenciómetro (A0) -> LED PWM (9) + Monitor Serie
+void setup() {
+  Serial.begin(9600);
+  pinMode(9, OUTPUT);
+}
+
+void loop() {
+  // 1. Lee el valor analógico de A0
+  
+  // 2. Convierte el rango 0-1023 a 0-255 con map()
+  
+  // 3. Aplica analogWrite(9, ...) e imprime el valor con Serial.println()
+  
+  delay(100);
+}`,
+                validate: (code) => {
+                    const clean = stripComments(code);
+                    if (!/Serial\.begin\s*\(\s*9600\s*\)/.test(clean)) {
+                        return { ok: false, msg: "Inicia el Monitor Serie en <code>setup()</code> con <code>Serial.begin(9600);</code>." };
+                    }
+                    if (!/analogRead\s*\(\s*(A0|0)\s*\)/.test(clean)) {
+                        return { ok: false, msg: "Debes leer la señal del potenciómetro usando <code>analogRead(A0)</code>." };
+                    }
+                    if (!/map\s*\(/.test(clean)) {
+                        return { ok: false, msg: "Usa la función <code>map(valor, 0, 1023, 0, 255)</code> para convertir la lectura analógica de 10 bits a una salida PWM de 8 bits." };
+                    }
+                    if (!/analogWrite\s*\(\s*9\s*,/.test(clean)) {
+                        return { ok: false, msg: "Envía el valor mapeado al LED mediante <code>analogWrite(9, brillo);</code>." };
+                    }
+                    if (!/Serial\.print(ln)?\s*\(/.test(clean)) {
+                        return { ok: false, msg: "Imprime los valores en consola utilizando <code>Serial.println(...);</code> para monitorear el sensor." };
+                    }
+                    return { ok: true, msg: "¡FELICITACIONES! Has completado todos los retos de ArduinoLab integrando sensores, procesamiento de datos, salidas PWM y telemetría serie." };
+                }
+            }
+        ];
+
+        // =========================================================================
+        // 2. ESTADO GLOBAL Y PERSISTENCIA (LOCALSTORAGE)
+        // =========================================================================
+        const STORAGE_KEY = "arduinolab_tfm_state_v1";
+
+        let state = {
+            xp: 0,
+            completedIds: [],
+            unlockedIds: [1],
+            savedCode: {},
+            activeChallengeId: 1,
+            darkMode: false
+        };
+
+        // Estado del simulador en tiempo real
+        let simState = {
+            running: false,
+            timerId: null,
+            buttonPressed: false,
+            potValue: 512,
+            pinStates: { 8: 0, 9: 0, 10: 0, 13: 0 } // 0 a 255
+        };
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state = { ...state, ...parsed };
+                }
+            } catch (e) {
+                console.warn("No se pudo cargar progreso previo:", e);
+            }
+            applyTheme();
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.warn("Error guardando progreso:", e);
+            }
+        }
+
+        // =========================================================================
+        // 3. RENDERIZADO DE UI, GAMIFICACIÓN Y RUTA DE RETOS
+        // =========================================================================
+        function updateGamificationUI() {
+            const totalXP = state.xp;
+            const maxXP = CHALLENGES.reduce((acc, c) => acc + c.xp, 0); // 720 XP
+            const level = Math.floor(totalXP / 150) + 1;
+            const levelTitles = [
+                "Aprendiz Maker",
+                "Explorador de Circuitos",
+                "Programador C++",
+                "Arquitecto Embebido",
+                "Maestro Arduino"
+            ];
+            const title = levelTitles[Math.min(level - 1, levelTitles.length - 1)];
+
+            document.getElementById("ui-level-title").textContent = `Nivel ${level}: ${title}`;
+            document.getElementById("ui-xp-text").textContent = `${totalXP} / ${maxXP} XP`;
+            document.getElementById("ui-xp-bar").style.width = `${Math.min(100, (totalXP / maxXP) * 100)}%`;
+            document.getElementById("ui-badges-count").textContent = `${state.completedIds.length}/${CHALLENGES.length}`;
+            document.getElementById("ui-completed-count").textContent = state.completedIds.length;
+
+            // Actualizar CTA del banner
+            const nextChallenge = CHALLENGES.find(c => !state.completedIds.includes(c.id)) || CHALLENGES[0];
+            document.getElementById("btn-hero-cta").textContent = 
+                state.completedIds.length === CHALLENGES.length 
+                ? "Repasar Retos Completados" 
+                : `Continuar: Reto ${nextChallenge.id}`;
+        }
+
+        function renderChallengesMap() {
+            const grid = document.getElementById("challenges-grid");
+            grid.innerHTML = "";
+
+            CHALLENGES.forEach((ch) => {
+                const isCompleted = state.completedIds.includes(ch.id);
+                const isUnlocked = state.unlockedIds.includes(ch.id);
+
+                let statusBadge = "";
+                let cardClasses = "";
+                let actionBtn = "";
+
+                if (isCompleted) {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"><i class="ph-fill ph-check-circle"></i> Completado</span>`;
+                    cardClasses = "bg-white dark:bg-slate-900 border-emerald-200 dark:border-emerald-800/60 hover:border-emerald-400";
+                    actionBtn = `<button onclick="openChallenge(${ch.id})" class="px-4 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold text-xs hover:bg-emerald-100 transition">Practicar de nuevo</button>`;
+                } else if (isUnlocked) {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-arduino-light text-arduino-dark dark:bg-arduino-teal/20 dark:text-teal-300"><i class="ph-fill ph-play-circle"></i> En Progreso</span>`;
+                    cardClasses = "bg-white dark:bg-slate-900 border-arduino-teal/50 shadow-md shadow-arduino-teal/5 hover:border-arduino-teal";
+                    actionBtn = `<button onclick="openChallenge(${ch.id})" class="px-5 py-2.5 rounded-xl bg-arduino-teal hover:bg-arduino-dark text-white font-bold text-xs shadow transition flex items-center gap-1.5"><span>Resolver Reto</span> <i class="ph-bold ph-arrow-right"></i></button>`;
+                } else {
+                    statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"><i class="ph-fill ph-lock-key"></i> Bloqueado</span>`;
+                    cardClasses = "bg-slate-100/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 opacity-75";
+                    actionBtn = `<span class="text-xs text-slate-400 font-medium flex items-center gap-1"><i class="ph-bold ph-lock"></i> Completa el Reto ${ch.id - 1}</span>`;
+                }
+
+                const cardHTML = `
+                    <div class="rounded-2xl border p-5 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${cardClasses}">
+                        <div class="flex items-start gap-4">
+                            <div class="w-12 h-12 rounded-2xl flex-shrink-0 flex items-center justify-center font-extrabold text-lg ${isCompleted ? 'bg-emerald-500 text-white' : isUnlocked ? 'bg-arduino-teal text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-400'}">
+                                ${isCompleted ? '<i class="ph-bold ph-check text-2xl"></i>' : ch.id}
+                            </div>
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2 mb-1">
+                                    <h3 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white">${ch.title}</h3>
+                                    ${statusBadge}
+                                </div>
+                                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-2">${ch.subtitle}</p>
+                                <div class="flex items-center gap-3 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                    <span class="flex items-center gap-1 text-amber-600 dark:text-amber-400"><i class="ph-fill ph-star"></i> +${ch.xp} XP</span>
+                                    <span class="flex items-center gap-1 text-arduino-teal"><i class="ph-fill ${ch.badgeIcon}"></i> Medalla: ${ch.badgeName}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex-shrink-0 self-end sm:self-center">
+                            ${actionBtn}
+                        </div>
+                    </div>
+                `;
+                grid.insertAdjacentHTML("beforeend", cardHTML);
+            });
+        }
+
+        function switchView(viewName) {
+            stopSimulation();
+            closeFeedback();
+            const mapSec = document.getElementById("view-map");
+            const wsSec = document.getElementById("view-workspace");
+            const btnBack = document.getElementById("btn-back-map");
+
+            if (viewName === "map") {
+                mapSec.classList.remove("hidden");
+                wsSec.classList.add("hidden");
+                btnBack.classList.add("hidden");
+                btnBack.classList.remove("flex");
+                renderChallengesMap();
+                updateGamificationUI();
+            } else {
+                mapSec.classList.add("hidden");
+                wsSec.classList.remove("hidden");
+                btnBack.classList.remove("hidden");
+                btnBack.classList.add("flex");
+            }
+        }
+
+        function continueNextChallenge() {
+            const next = CHALLENGES.find(c => !state.completedIds.includes(c.id)) || CHALLENGES[0];
+            openChallenge(next.id);
+        }
+
+        // =========================================================================
+        // 4. CARGA DEL ÁREA DE TRABAJO Y SIMULADOR DE HARDWARE
+        // =========================================================================
+        function openChallenge(id) {
+            const challenge = CHALLENGES.find(c => c.id === id);
+            if (!challenge) return;
+
+            state.activeChallengeId = id;
+            saveState();
+
+            // Poblar textos pedagógicos
+            document.getElementById("ws-badge-num").textContent = `RETO ${challenge.id} DE ${CHALLENGES.length}`;
+            document.getElementById("ws-xp-reward").innerHTML = `<i class="ph-fill ph-star"></i> +${challenge.xp} XP`;
+            document.getElementById("ws-title").textContent = challenge.title;
+            document.getElementById("ws-description").textContent = challenge.description;
+            document.getElementById("editor-filename").textContent = challenge.filename;
+            document.getElementById("ws-hint-content").innerHTML = challenge.hint;
+            document.getElementById("ws-hint-content").classList.add("hidden");
+            document.getElementById("hint-chevron").style.transform = "rotate(0deg)";
+
+            // Checklist de objetivos
+            const isDone = state.completedIds.includes(id);
+            const checklistEl = document.getElementById("ws-checklist");
+            checklistEl.innerHTML = challenge.objectives.map(obj => `
+                <li class="flex items-start gap-2 text-slate-700 dark:text-slate-300">
+                    <i class="ph-fill ${isDone ? 'ph-check-circle text-emerald-500' : 'ph-circle text-slate-400'} text-base mt-0.5 flex-shrink-0"></i>
+                    <span>${obj}</span>
+                </li>
+            `).join("");
+
+            // Cargar código guardado o plantilla inicial
+            const codeToLoad = state.savedCode[id] || challenge.starterCode;
+            const textarea = document.getElementById("code-textarea");
+            textarea.value = codeToLoad;
+            syncEditor();
+
+            // Construir hardware visual en la protoboard
+            renderProtoboardHardware(challenge.hardwareType);
+            clearSerialMonitor();
+            switchView("workspace");
+        }
+
+        function renderProtoboardHardware(type) {
+            const container = document.getElementById("protoboard-components");
+            simState.buttonPressed = false;
+            simState.potValue = 512;
+            resetAllPins();
+
+            if (type === "single-led") {
+                container.innerHTML = `
+                    <div class="flex flex-col items-center">
+                        <div id="virt-led-13" class="w-10 h-12 rounded-t-full bg-red-900/40 border-2 border-red-800/50 transition-all duration-75 relative flex items-end justify-center">
+                            <div class="w-4 h-5 bg-white/20 rounded-t-full mb-1"></div>
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="w-1 h-4 bg-slate-400"></div>
+                            <div class="w-1 h-4 bg-slate-400"></div>
+                        </div>
+                        <span class="mt-1 px-2 py-0.5 rounded bg-slate-800 text-white text-[10px] font-mono">LED Rojo (Pin 13)</span>
+                    </div>
+                `;
+            } else if (type === "traffic-light") {
+                container.innerHTML = `
+                    <div class="bg-slate-800 px-4 py-3 rounded-2xl border-2 border-slate-700 flex items-center gap-4 shadow-md">
+                        <div class="flex flex-col items-center">
+                            <div id="virt-led-10" class="w-8 h-8 rounded-full bg-red-950 border border-red-800 transition-all duration-75"></div>
+                            <span class="text-[9px] font-mono text-slate-300 mt-1">Pin 10</span>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <div id="virt-led-9" class="w-8 h-8 rounded-full bg-yellow-950 border border-yellow-800 transition-all duration-75"></div>
+                            <span class="text-[9px] font-mono text-slate-300 mt-1">Pin 9</span>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <div id="virt-led-8" class="w-8 h-8 rounded-full bg-emerald-950 border border-emerald-800 transition-all duration-75"></div>
+                            <span class="text-[9px] font-mono text-slate-300 mt-1">Pin 8</span>
+                        </div>
+                    </div>
+                    <span class="text-[10px] font-mono text-slate-500">Módulo Semáforo (Pines 8, 9, 10)</span>
+                `;
+            } else if (type === "button-led") {
+                container.innerHTML = `
+                    <div class="flex items-center justify-around w-full px-2">
+                        <!-- Pulsador Interactivo -->
+                        <div class="flex flex-col items-center">
+                            <button id="virt-pushbutton" 
+                                onmousedown="setVirtualButton(true)" 
+                                onmouseup="setVirtualButton(false)" 
+                                onmouseleave="setVirtualButton(false)"
+                                ontouchstart="setVirtualButton(true)" 
+                                ontouchend="setVirtualButton(false)"
+                                class="w-12 h-12 rounded-xl bg-slate-700 border-b-4 border-slate-900 active:border-b-0 active:translate-y-1 flex items-center justify-center shadow cursor-pointer select-none transition">
+                                <span class="w-7 h-7 rounded-full bg-arduino-accent shadow-inner"></span>
+                            </button>
+                            <span class="mt-1.5 text-[10px] font-mono font-bold text-slate-700">Pulsador (Pin 2)</span>
+                            <span class="text-[9px] text-slate-500">Mantén clic/táctil</span>
+                        </div>
+
+                        <!-- LED Salida -->
+                        <div class="flex flex-col items-center">
+                            <div id="virt-led-13" class="w-9 h-11 rounded-t-full bg-red-900/40 border-2 border-red-800/50 transition-all duration-75"></div>
+                            <div class="flex gap-2">
+                                <div class="w-1 h-3 bg-slate-400"></div>
+                                <div class="w-1 h-3 bg-slate-400"></div>
+                            </div>
+                            <span class="mt-1 text-[10px] font-mono font-bold text-slate-700">LED (Pin 13)</span>
+                        </div>
+                    </div>
+                `;
+            } else if (type === "pwm-led") {
+                container.innerHTML = `
+                    <div class="flex flex-col items-center">
+                        <div id="virt-led-9" class="w-11 h-12 rounded-t-full bg-cyan-950 border-2 border-cyan-800 transition-all duration-75 flex items-center justify-center">
+                            <span id="pwm-percent-label" class="text-[10px] font-mono font-bold text-white drop-shadow">0%</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="w-1 h-4 bg-slate-400"></div>
+                            <div class="w-1 h-4 bg-slate-400"></div>
+                        </div>
+                        <span class="mt-1 px-2 py-0.5 rounded bg-slate-800 text-cyan-300 text-[10px] font-mono">LED PWM (Pin ~9)</span>
+                    </div>
+                `;
+            } else if (type === "potentiometer") {
+                container.innerHTML = `
+                    <div class="w-full space-y-2.5 px-2">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="flex-1">
+                                <div class="flex justify-between text-[10px] font-mono font-bold text-slate-700 mb-1">
+                                    <span>Potenciómetro (A0)</span>
+                                    <span id="pot-val-display" class="text-arduino-dark">512</span>
+                                </div>
+                                <input id="virt-pot-slider" type="range" min="0" max="1023" value="512" 
+                                    oninput="updateVirtualPot(this.value)"
+                                    class="w-full accent-arduino-teal cursor-pointer h-2 bg-slate-300 rounded-lg">
+                            </div>
+                            <div class="flex flex-col items-center">
+                                <div id="virt-led-9" class="w-9 h-10 rounded-t-full bg-cyan-950 border-2 border-cyan-800 transition-all duration-75"></div>
+                                <span class="text-[9px] font-mono font-bold text-slate-700 mt-1">Pin ~9</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function setVirtualButton(pressed) {
+            simState.buttonPressed = pressed;
+            const btn = document.getElementById("virt-pushbutton");
+            if (btn) {
+                if (pressed) btn.classList.add("ring-2", "ring-arduino-teal");
+                else btn.classList.remove("ring-2", "ring-arduino-teal");
+            }
+        }
+
+        function updateVirtualPot(val) {
+            simState.potValue = parseInt(val, 10);
+            const disp = document.getElementById("pot-val-display");
+            if (disp) disp.textContent = simState.potValue;
+        }
+
+        function resetAllPins() {
+            simState.pinStates = { 8: 0, 9: 0, 10: 0, 13: 0 };
+            applyHardwareVisuals();
+        }
+
+        function applyHardwareVisuals() {
+            const ch = CHALLENGES.find(c => c.id === state.activeChallengeId);
+            if (!ch) return;
+
+            // LED integrado L(13) en la placa Arduino
+            const ard13 = document.getElementById("ard-pin13-led");
+            if (ard13) {
+                if (simState.pinStates[13] > 0) {
+                    ard13.className = "w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]";
+                } else {
+                    ard13.className = "w-2.5 h-2.5 rounded-full bg-amber-900";
+                }
+            }
+
+            // Componentes en protoboard
+            if (ch.hardwareType === "single-led" || ch.hardwareType === "button-led") {
+                const led13 = document.getElementById("virt-led-13");
+                if (led13) {
+                    if (simState.pinStates[13] > 0) {
+                        led13.style.backgroundColor = "#ef4444";
+                        led13.classList.add("led-glow-red");
+                    } else {
+                        led13.style.backgroundColor = "rgba(127, 29, 29, 0.4)";
+                        led13.classList.remove("led-glow-red");
+                    }
+                }
+            } else if (ch.hardwareType === "traffic-light") {
+                const l8 = document.getElementById("virt-led-8");
+                const l9 = document.getElementById("virt-led-9");
+                const l10 = document.getElementById("virt-led-10");
+                if (l8) {
+                    l8.style.backgroundColor = simState.pinStates[8] > 0 ? "#22c55e" : "#052e16";
+                    l8.classList.toggle("led-glow-green", simState.pinStates[8] > 0);
+                }
+                if (l9) {
+                    l9.style.backgroundColor = simState.pinStates[9] > 0 ? "#eab308" : "#422006";
+                    l9.classList.toggle("led-glow-yellow", simState.pinStates[9] > 0);
+                }
+                if (l10) {
+                    l10.style.backgroundColor = simState.pinStates[10] > 0 ? "#ef4444" : "#450a0a";
+                    l10.classList.toggle("led-glow-red", simState.pinStates[10] > 0);
+                }
+            } else if (ch.hardwareType === "pwm-led" || ch.hardwareType === "potentiometer") {
+                const led9 = document.getElementById("virt-led-9");
+                const pctLabel = document.getElementById("pwm-percent-label");
+                const val = Math.max(0, Math.min(255, simState.pinStates[9] || 0));
+                const ratio = val / 255;
+
+                if (led9) {
+                    if (val > 5) {
+                        led9.style.backgroundColor = `rgba(0, 210, 218, ${0.2 + ratio * 0.8})`;
+                        led9.style.boxShadow = `0 0 ${Math.round(ratio * 22)}px rgba(0, 210, 218, ${ratio})`;
+                    } else {
+                        led9.style.backgroundColor = "#083344";
+                        led9.style.boxShadow = "none";
+                    }
+                }
+                if (pctLabel) {
+                    pctLabel.textContent = `${Math.round(ratio * 100)}%`;
+                }
+            }
+        }
+
+        // =========================================================================
+        // 5. MOTOR DE SIMULACIÓN C++ EN TIEMPO REAL
+        // =========================================================================
+        function toggleSimulation() {
+            if (simState.running) {
+                stopSimulation();
+            } else {
+                startSimulation();
+            }
+        }
+
+        function startSimulation() {
+            const code = document.getElementById("code-textarea").value;
+            const clean = stripComments(code);
+
+            // Verificación básica de sintaxis estructural
+            if (!/void\s+setup\s*\(\s*\)/.test(clean) || !/void\s+loop\s*\(\s*\)/.test(clean)) {
+                showFeedback("error", "Error de Compilación", "Todo programa de Arduino requiere las funciones <code>void setup()</code> y <code>void loop()</code>.");
+                return;
+            }
+
+            simState.running = true;
+            updateSimStatusUI(true);
+            clearSerialMonitor();
+            appendSerialLog(">> Placa Arduino Uno iniciada. Ejecutando sketch...", "text-cyan-400");
+
+            const ch = CHALLENGES.find(c => c.id === state.activeChallengeId);
+            executeChallengeSimulation(ch, clean);
+        }
+
+        function stopSimulation() {
+            simState.running = false;
+            if (simState.timerId) {
+                clearInterval(simState.timerId);
+                clearTimeout(simState.timerId);
+                simState.timerId = null;
+            }
+            resetAllPins();
+            updateSimStatusUI(false);
+        }
+
+        function updateSimStatusUI(isRunning) {
+            const dot = document.getElementById("sim-status-dot");
+            const txt = document.getElementById("sim-status-text");
+            const btnIcon = document.getElementById("icon-run-sim");
+            const btnTxt = document.getElementById("text-run-sim");
+
+            if (isRunning) {
+                dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-ping";
+                txt.textContent = "Simulando...";
+                btnIcon.className = "ph-fill ph-stop text-rose-400 text-base";
+                btnTxt.textContent = "Detener Simulación";
+            } else {
+                dot.className = "w-2 h-2 rounded-full bg-slate-400";
+                txt.textContent = "Detenido";
+                btnIcon.className = "ph-fill ph-play text-emerald-400 text-base";
+                btnTxt.textContent = "Ejecutar / Simular";
+            }
+        }
+
+        // Intérprete pedagógico adaptado a cada reto para que refleje tiempos, pines y sensores del código del alumno
+        function executeChallengeSimulation(ch, cleanCode) {
+            // Extraer delays escritos por el alumno para respetar su ritmo real
+            const delayMatches = [...cleanCode.matchAll(/delay\s*\(\s*(\d+)\s*\)/g)].map(m => Math.max(80, Math.min(3000, parseInt(m[1], 10))));
+
+            if (ch.id === 1) {
+                const hasPinMode = /pinMode\s*\(\s*13\s*,\s*OUTPUT\s*\)/.test(cleanCode);
+                const hasHigh = /digitalWrite\s*\(\s*13\s*,\s*(HIGH|1)\s*\)/.test(cleanCode);
+                const hasLow = /digitalWrite\s*\(\s*13\s*,\s*(LOW|0)\s*\)/.test(cleanCode);
+
+                if (!hasPinMode) {
+                    appendSerialLog("Advertencia: Pin 13 no configurado como OUTPUT.", "text-amber-400");
+                    return;
+                }
+
+                let step = 0;
+                const d1 = delayMatches[0] || 500;
+                const d2 = delayMatches[1] || d1;
+
+                const runBlinkStep = () => {
+                    if (!simState.running) return;
+                    if (step % 2 === 0 && hasHigh) {
+                        simState.pinStates[13] = 255;
+                        applyHardwareVisuals();
+                        step++;
+                        simState.timerId = setTimeout(runBlinkStep, d1);
+                    } else {
+                        simState.pinStates[13] = hasLow ? 0 : (hasHigh ? 255 : 0);
+                        applyHardwareVisuals();
+                        step++;
+                        simState.timerId = setTimeout(runBlinkStep, d2);
+                    }
+                };
+                runBlinkStep();
+
+            } else if (ch.id === 2) {
+                const phases = [
+                    { pin: 8, delay: delayMatches[0] || 1200 },
+                    { pin: 9, delay: delayMatches[1] || 800 },
+                    { pin: 10, delay: delayMatches[2] || 1200 }
+                ];
+                let idx = 0;
+
+                const runTrafficStep = () => {
+                    if (!simState.running) return;
+                    const current = phases[idx % 3];
+                    const canLight = new RegExp(`pinMode\\s*\\(\\s*${current.pin}\\s*,\\s*OUTPUT\\s*\\)`).test(cleanCode) &&
+                                     new RegExp(`digitalWrite\\s*\\(\\s*${current.pin}\\s*,\\s*(HIGH|1)\\s*\\)`).test(cleanCode);
+
+                    simState.pinStates[8] = 0;
+                    simState.pinStates[9] = 0;
+                    simState.pinStates[10] = 0;
+                    if (canLight) simState.pinStates[current.pin] = 255;
+                    applyHardwareVisuals();
+
+                    idx++;
+                    simState.timerId = setTimeout(runTrafficStep, current.delay);
+                };
+                runTrafficStep();
+
+            } else if (ch.id === 3) {
+                const hasRead = /digitalRead\s*\(\s*2\s*\)/.test(cleanCode);
+                const hasIf = /if\s*\(/.test(cleanCode);
+                const hasHigh = /digitalWrite\s*\(\s*13\s*,\s*(HIGH|1)\s*\)/.test(cleanCode);
+                const hasLow = /digitalWrite\s*\(\s*13\s*,\s*(LOW|0)\s*\)/.test(cleanCode);
+
+                appendSerialLog("Interactúa con el pulsador naranja en la protoboard.", "text-slate-300");
+
+                simState.timerId = setInterval(() => {
+                    if (!simState.running) return;
+                    if (hasRead && hasIf && hasHigh) {
+                        if (simState.buttonPressed) {
+                            simState.pinStates[13] = 255;
+                        } else {
+                            simState.pinStates[13] = hasLow ? 0 : 255;
+                        }
+                    } else {
+                        simState.pinStates[13] = 0;
+                    }
+                    applyHardwareVisuals();
+                }, 60);
+
+            } else if (ch.id === 4) {
+                const hasFor = /for\s*\(/.test(cleanCode);
+                const hasPwm = /analogWrite\s*\(\s*9\s*,/.test(cleanCode);
+
+                if (!hasFor || !hasPwm) {
+                    appendSerialLog("Falta bucle 'for' o 'analogWrite(9, ...)' para modular el brillo.", "text-amber-400");
+                    return;
+                }
+
+                let brightness = 0;
+                let direction = 5;
+                simState.timerId = setInterval(() => {
+                    if (!simState.running) return;
+                    brightness += direction;
+                    if (brightness >= 255) {
+                        brightness = 255;
+                        direction = -5;
+                    } else if (brightness <= 0) {
+                        brightness = 0;
+                        direction = 5;
+                    }
+                    simState.pinStates[9] = brightness;
+                    applyHardwareVisuals();
+                }, 30);
+
+            } else if (ch.id === 5) {
+                const hasSerial = /Serial\.begin\s*\(\s*9600\s*\)/.test(cleanCode);
+                const hasRead = /analogRead\s*\(\s*(A0|0)\s*\)/.test(cleanCode);
+                const hasMap = /map\s*\(/.test(cleanCode);
+                const hasPwm = /analogWrite\s*\(\s*9\s*,/.test(cleanCode);
+                const hasPrint = /Serial\.print(ln)?\s*\(/.test(cleanCode);
+
+                appendSerialLog("Mueve el control deslizante del potenciómetro (A0).", "text-slate-300");
+
+                simState.timerId = setInterval(() => {
+                    if (!simState.running) return;
+                    const raw = hasRead ? simState.potValue : 0;
+                    const mapped = hasMap ? Math.round((raw / 1023) * 255) : Math.min(255, raw);
+
+                    if (hasPwm) {
+                        simState.pinStates[9] = mapped;
+                        applyHardwareVisuals();
+                    }
+
+                    if (hasSerial && hasPrint) {
+                        appendSerialLog(`A0 = ${raw}  |  Brillo PWM (Pin 9) = ${mapped}`);
+                    }
+                }, 350);
+            }
+        }
+
+        function appendSerialLog(text, colorClass = "text-emerald-400") {
+            const monitor = document.getElementById("serial-monitor-output");
+            const line = document.createElement("div");
+            line.className = colorClass;
+            line.textContent = text;
+            monitor.appendChild(line);
+            if (monitor.children.length > 40) {
+                monitor.removeChild(monitor.firstChild);
+            }
+            monitor.scrollTop = monitor.scrollHeight;
+        }
+
+        function clearSerialMonitor() {
+            document.getElementById("serial-monitor-output").innerHTML = "";
+        }
+
+        // =========================================================================
+        // 6. VALIDACIÓN PEDAGÓGICA Y RECOMPENSAS XP
+        // =========================================================================
+        function verifySolution() {
+            const ch = CHALLENGES.find(c => c.id === state.activeChallengeId);
+            const code = document.getElementById("code-textarea").value;
+            
+            state.savedCode[ch.id] = code;
+            saveState();
+
+            const result = ch.validate(code);
+
+            if (result.ok) {
+                // Iniciar simulación automáticamente para celebrar visualmente
+                if (!simState.running) startSimulation();
+
+                const firstTime = !state.completedIds.includes(ch.id);
+                if (firstTime) {
+                    state.completedIds.push(ch.id);
+                    state.xp += ch.xp;
+                    if (ch.id < CHALLENGES.length && !state.unlockedIds.includes(ch.id + 1)) {
+                        state.unlockedIds.push(ch.id + 1);
+                    }
+                    saveState();
+                    updateGamificationUI();
+                }
+
+                // Actualizar checklist visual
+                openChallengeCheckmarksOnly();
+
+                const extraMsg = firstTime 
+                    ? ` Has ganado <strong>+${ch.xp} XP</strong> y desbloqueado la medalla <strong>"${ch.badgeName}"</strong>.`
+                    : " (Reto ya completado previamente).";
+
+                showFeedback(
+                    "success",
+                    "¡Reto Superado con Éxito!",
+                    result.msg + extraMsg,
+                    ch.id < CHALLENGES.length
+                );
+            } else {
+                showFeedback(
+                    "warning",
+                    "Revisa tu Código",
+                    result.msg,
+                    false
+                );
+            }
+        }
+
+        function openChallengeCheckmarksOnly() {
+            const ch = CHALLENGES.find(c => c.id === state.activeChallengeId);
+            const checklistEl = document.getElementById("ws-checklist");
+            checklistEl.innerHTML = ch.objectives.map(obj => `
+                <li class="flex items-start gap-2 text-slate-700 dark:text-slate-300">
+                    <i class="ph-fill ph-check-circle text-emerald-500 text-base mt-0.5 flex-shrink-0"></i>
+                    <span>${obj}</span>
+                </li>
+            `).join("");
+        }
+
+        function showFeedback(type, title, htmlMsg, showNextBtn = false) {
+            const box = document.getElementById("feedback-box");
+            const icon = document.getElementById("feedback-icon");
+            const titleEl = document.getElementById("feedback-title");
+            const msgEl = document.getElementById("feedback-message");
+            const nextWrap = document.getElementById("feedback-next-action");
+
+            box.classList.remove("hidden", "bg-emerald-950/90", "border-emerald-500", "text-emerald-100",
+                                 "bg-amber-950/90", "border-amber-500", "text-amber-100",
+                                 "bg-rose-950/90", "border-rose-500", "text-rose-100");
+
+            if (type === "success") {
+                box.classList.add("bg-emerald-950/90", "border-emerald-500", "text-emerald-100");
+                icon.className = "ph-fill ph-check-circle text-emerald-400 text-2xl mt-0.5";
+            } else if (type === "warning") {
+                box.classList.add("bg-amber-950/90", "border-amber-500", "text-amber-100");
+                icon.className = "ph-fill ph-warning-circle text-amber-400 text-2xl mt-0.5";
+            } else {
+                box.classList.add("bg-rose-950/90", "border-rose-500", "text-rose-100");
+                icon.className = "ph-fill ph-x-circle text-rose-400 text-2xl mt-0.5";
+            }
+
+            titleEl.textContent = title;
+            msgEl.innerHTML = htmlMsg;
+
+            if (showNextBtn) nextWrap.classList.remove("hidden");
+            else nextWrap.classList.add("hidden");
+        }
+
+        function closeFeedback() {
+            document.getElementById("feedback-box").classList.add("hidden");
+        }
+
+        function goToNextChallengeFromWorkspace() {
+            stopSimulation();
+            closeFeedback();
+            const nextId = state.activeChallengeId + 1;
+            if (nextId <= CHALLENGES.length) {
+                openChallenge(nextId);
+            } else {
+                switchView("map");
+            }
+        }
+
+        function resetChallengeCode() {
+            stopSimulation();
+            closeFeedback();
+            const ch = CHALLENGES.find(c => c.id === state.activeChallengeId);
+            delete state.savedCode[ch.id];
+            saveState();
+            document.getElementById("code-textarea").value = ch.starterCode;
+            syncEditor();
+        }
+
+        function toggleHint() {
+            const content = document.getElementById("ws-hint-content");
+            const chev = document.getElementById("hint-chevron");
+            const isHidden = content.classList.contains("hidden");
+            if (isHidden) {
+                content.classList.remove("hidden");
+                chev.style.transform = "rotate(180deg)";
+            } else {
+                content.classList.add("hidden");
+                chev.style.transform = "rotate(0deg)";
+            }
+        }
+
+        // =========================================================================
+        // 7. EDITOR DE CÓDIGO CON RESALTADO DE SINTAXIS C++ Y NÚMEROS DE LÍNEA
+        // =========================================================================
+        const textarea = document.getElementById("code-textarea");
+        const highlightPre = document.getElementById("code-highlight");
+        const lineNumbersDiv = document.getElementById("line-numbers");
+
+        function escapeHTML(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        function highlightCpp(code) {
+            let escaped = escapeHTML(code);
+
+            // Comentarios de una línea
+            escaped = escaped.replace(/(\/\/.*)/g, '<span class="tok-com">$1</span>');
+
+            // Cadenas de texto
+            escaped = escaped.replace(/(&quot;.*?&quot;|".*?")/g, '<span class="tok-str">$1</span>');
+
+            // Palabras clave C++
+            escaped = escaped.replace(/\b(void|int|float|bool|char|long|unsigned|for|while|if|else|return)\b/g, '<span class="tok-kw">$1</span>');
+
+            // Funciones nativas Arduino
+            escaped = escaped.replace(/\b(setup|loop|pinMode|digitalWrite|digitalRead|analogWrite|analogRead|delay|map|Serial|begin|println|print)\b/g, '<span class="tok-fn">$1</span>');
+
+            // Constantes Arduino
+            escaped = escaped.replace(/\b(HIGH|LOW|OUTPUT|INPUT|INPUT_PULLUP|A0|A1|A2|A3|A4|A5)\b/g, '<span class="tok-const">$1</span>');
+
+            // Números
+            escaped = escaped.replace(/\b(\d+)\b/g, '<span class="tok-num">$1</span>');
+
+            return escaped;
+        }
+
+        function syncEditor() {
+            const val = textarea.value;
+            // Guardar automáticamente borrador
+            if (state.activeChallengeId) {
+                state.savedCode[state.activeChallengeId] = val;
+                saveState();
+            }
+
+            // Resaltar sintaxis (añadir salto extra si termina en \n para alinear scroll)
+            highlightPre.innerHTML = highlightCpp(val) + (val.endsWith("\n") ? " " : "");
+
+            // Actualizar números de línea
+            const linesCount = val.split("\n").length;
+            let numsHTML = "";
+            for (let i = 1; i <= linesCount; i++) {
+                numsHTML += `<div>${i}</div>`;
+            }
+            lineNumbersDiv.innerHTML = numsHTML;
+        }
+
+        textarea.addEventListener("input", syncEditor);
+        textarea.addEventListener("scroll", () => {
+            highlightPre.scrollTop = textarea.scrollTop;
+            highlightPre.scrollLeft = textarea.scrollLeft;
+            lineNumbersDiv.scrollTop = textarea.scrollTop;
+        });
+
+        // Soporte para tecla Tab dentro del editor
+        textarea.addEventListener("keydown", (e) => {
+            if (e.key === "Tab") {
+                e.preventDefault();
+                const start = textarea.selectionStart;
+                const end = textarea.selectionEnd;
+                textarea.value = textarea.value.substring(0, start) + "  " + textarea.value.substring(end);
+                textarea.selectionStart = textarea.selectionEnd = start + 2;
+                syncEditor();
+            }
+        });
+
+        function stripComments(code) {
+            return code.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+        }
+
+        // =========================================================================
+        // 8. MODAL DE MEDALLAS, TEMA CLARO/OSCURO Y REINICIO
+        // =========================================================================
+        function openBadgesModal() {
+            const list = document.getElementById("badges-list");
+            list.innerHTML = CHALLENGES.map(ch => {
+                const unlocked = state.completedIds.includes(ch.id);
+                return `
+                    <div class="flex items-center gap-3 p-3 rounded-xl border ${unlocked ? 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300 dark:border-amber-700' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800 opacity-60'}">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center ${unlocked ? 'bg-amber-500 text-white animate-badge' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}">
+                            <i class="ph-fill ${ch.badgeIcon} text-xl"></i>
+                        </div>
+                        <div class="flex-1">
+                            <h4 class="text-sm font-bold text-slate-900 dark:text-white">${ch.badgeName}</h4>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Reto ${ch.id}: ${ch.title}</p>
+                        </div>
+                        <span class="text-xs font-bold ${unlocked ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">
+                            ${unlocked ? 'Desbloqueada' : 'Bloqueada'}
+                        </span>
+                    </div>
+                `;
+            }).join("");
+            document.getElementById("badges-modal").classList.remove("hidden");
+        }
+
+        function closeBadgesModal() {
+            document.getElementById("badges-modal").classList.add("hidden");
+        }
+
+        function toggleTheme() {
+            state.darkMode = !state.darkMode;
+            saveState();
+            applyTheme();
+        }
+
+        function applyTheme() {
+            const html = document.documentElement;
+            const icon = document.getElementById("theme-icon");
+            if (state.darkMode) {
+                html.classList.add("dark");
+                icon.className = "ph-bold ph-sun text-lg text-amber-400";
+            } else {
+                html.classList.remove("dark");
+                icon.className = "ph-bold ph-moon text-lg";
+            }
+        }
+
+        function resetAllProgress() {
+            state = {
+                xp: 0,
+                completedIds: [],
+                unlockedIds: [1],
+                savedCode: {},
+                activeChallengeId: 1,
+                darkMode: state.darkMode
+            };
+            saveState();
+            renderChallengesMap();
+            updateGamificationUI();
+        }
+
+        // Inicialización al cargar la página
+        window.onload = () => {
+            loadState();
+            updateGamificationUI();
+            renderChallengesMap();
+        };
+    </script>
+</body>
+</html>
